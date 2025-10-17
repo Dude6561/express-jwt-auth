@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ES6", // or a newer ECMAScript version
+    "module": "commonjs",
+    "outDir": "./dist", // Output directory for compiled JavaScript
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src/**/*.ts"], // Include all .ts files in the src directory
+  "exclude": ["node_modules"]
+}
