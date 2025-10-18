@@ -1,25 +1,108 @@
 import express, { Request, Response } from "express";
 import prisma from "./prismaClient";
+import { Param } from "@prisma/client/runtime/library";
+import multer from "multer"; // default import
+import bcrypt from "bcryptjs";
+import { error } from "console";
 
 const app = express();
-const port = 3000;
-app.use(express.json());
+const port = 6561;
+const upload = multer();
 
-app.get("/", (req: Request, res: Response) => {
-  res.send("Hello from Express with TypeScript!");
-});
+interface SignupRequest {
+  name: string;
+  email: string;
+  password: string;
+}
 
-app.post("/users", async (req: Request, res: Response) => {
-  const { name, email } = req.body;
-  const newUser = await prisma.user.create({
-    data: {
-      name,
-      email,
-    },
-  });
-  console.log("Inserted user", newUser);
-  return res.status(200).end();
-});
+app.post(
+  "/signup",
+  upload.none(),
+  async (req: Request<{}, {}, SignupRequest>, res: Response) => {
+    const { name, email, password } = req.body;
+    //check existing user
+    try {
+      const existingUser = await prisma.user.findUnique({
+        where: { email },
+      });
+      if (existingUser) {
+        return res.status(400).json({ message: " user already exist" });
+      }
+      //hash the password
+      const hashedPassword = await bcrypt.hash(password, 10);
+      // inserting
+      const user = await prisma.user.create({
+        data: {
+          name,
+          email,
+          password: hashedPassword,
+        },
+      });
+      res.json({
+        message: " user created successfully",
+        user: { id: user.id, email: user.email, name: user.name },
+      });
+    } catch {
+      console.log(error);
+      res.status(500).json({ message: " smth went wrong" });
+    }
+  }
+);
+
+app.post(
+  "/checkpass/:id",
+  upload.none(),
+  async (req: Request<{ id: string }, {}, SignupRequest>, res: Response) => {
+    const id = Number(req.params.id);
+    const { name, email, password } = req.body;
+    const user = await prisma.user.findUnique({
+      where: { id },
+    });
+    if (user) {
+      const checkCorrect = await bcrypt.compare(password, user.password);
+      if (checkCorrect) {
+        return res
+          .status(200)
+          .json(`Password You Entered is correct,${checkCorrect}`);
+      } else return res.status(404).json("password is incorrect");
+    } else {
+      return res.status(404).json("user not Found");
+    }
+  }
+);
+
+// app.get("/user", async (req: Request, res: Response) => {
+//   const id = Number(req.params.id);
+//   const result = await prisma.user.findMany({
+//     skip: 0, // skip first 0 record
+//     take: 4, // take next 4 rec
+//   });
+//   return res.status(200).json(result);
+// });
+
+// app.post("/users", upload.none(), async (req: Request, res: Response) => {
+//   const { name, email } = req.body;
+//   const newUser = await prisma.user.create({
+//     data: {
+//       name,
+//       email,
+//     },
+//   });
+//   console.log("Inserted user", newUser);
+//   return res.status(200).end();
+// });
+
+// app.delete("/update/:id", async (req: Request, res: Response) => {
+//   const updateId = Number(req.params.id);
+//   const deleted = await prisma.user.delete({
+//     where: { id: updateId },
+//     select: {
+//       name: true,
+//       email: true,
+//     },
+//   });
+//   return res.status(200).json(deleted);
+// });
 
 app.listen(port, () => {
   console.log(`Server running at http://localhost:${port}`);
