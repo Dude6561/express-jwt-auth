@@ -1,9 +1,10 @@
 import express, { Request, Response } from "express";
 import prisma from "./prismaClient";
-import { Param } from "@prisma/client/runtime/library";
 import multer from "multer"; // default import
 import bcrypt from "bcryptjs";
 import { error } from "console";
+import jwt from "jsonwebtoken";
+import { authMiddleware } from "./midleware/auth";
 
 const app = express();
 const port = 6561;
@@ -61,15 +62,30 @@ app.post(
     if (user) {
       const checkCorrect = await bcrypt.compare(password, user.password);
       if (checkCorrect) {
+        // after login creating jwt
+        const token = jwt.sign(
+          { userId: user.id, email: user.email },
+          process.env.JWT_SECRET!,
+          { expiresIn: "1h" }
+        );
+
         return res
           .status(200)
-          .json(`Password You Entered is correct,${checkCorrect}`);
+          .json({ message: "Login SuccessFul", token: token });
       } else return res.status(404).json("password is incorrect");
     } else {
       return res.status(404).json("user not Found");
     }
   }
 );
+// protected routes
+app.get("/page", authMiddleware, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  res.json({
+    message: "Access Granded on profile",
+    user,
+  });
+});
 
 // app.get("/user", async (req: Request, res: Response) => {
 //   const id = Number(req.params.id);
